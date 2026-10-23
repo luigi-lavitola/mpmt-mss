@@ -5,6 +5,7 @@ import os
 from mpmt_mss.rpc import rpc_service, rpc_method
 import subprocess
 import signal
+import math
 
 @rpc_service()
 class FPGA:
@@ -38,8 +39,7 @@ class FPGA:
     REG_FW_VERSION = 104
     REG_TR32_ERROR_COUNTERS = 105
     REG_TD_ERROR_COUNTERS = 106
-    REG_TR32_COUNTER_LSB = 107
-    REG_TR32_COUNTER_MSB = 108
+    REG_BUFFER_SIZE = 107
 
     # REG_CONTROL bit fields
     CTRL_TIMEOUT_MASK = 0x000001FF
@@ -47,6 +47,7 @@ class FPGA:
     CTRL_CLOCK_INTERNAL = 0x00000400
     CTRL_CLOCK_CABLE_2 = 0x00000800
     CTRL_TR32_ENABLE = 0x00004000
+    CTRL_TR32_PULSER = 0x00200000
     CTRL_ADC_CALIBRATION = 0x00010000
     CTRL_SPI_CLOCK_MASK = 0x00180000
 
@@ -236,9 +237,12 @@ class FPGA:
 
     @rpc_method
     def getTr32Counter(self) -> int:
-        lsb = self.readRegister(self.REG_TR32_COUNTER_LSB)
-        msb = self.readRegister(self.REG_TR32_COUNTER_MSB)
-        return (msb << 32) | lsb
+        return self.readRegister(self.REG_TR32_COUNT)
+
+    @rpc_method
+    def resetTr32counters(self) -> None:
+        self.writeRegister(self.REG_CONTROL, self.readRegister(self.REG_CONTROL) | 0x400000)
+        self.writeRegister(self.REG_CONTROL, self.readRegister(self.REG_CONTROL) & 0XFFBFFFFF)
 
     # ------------------------------------------------------------------
     # Tr32 and TagT
@@ -251,6 +255,18 @@ class FPGA:
     @rpc_method
     def disableTr32Channel(self):
         self._clearRegisterBits(self.REG_CONTROL, self.CTRL_TR32_ENABLE)
+
+    # ------------------------------------------------------------------
+    # Tr32 pulser
+    # ------------------------------------------------------------------
+
+    @rpc_method
+    def enableTr32Pulser(self):
+        self._setRegisterBits(self.REG_CONTROL, self.CTRL_TR32_PULSER)
+
+    @rpc_method
+    def disableTr32Pulser(self):
+        self._clearRegisterBits(self.REG_CONTROL, self.CTRL_TR32_PULSER)
 
     # ------------------------------------------------------------------
     # ADC calibration
@@ -278,18 +294,17 @@ class FPGA:
     # ------------------------------------------------------------------
 
     @rpc_method
-    def setSpiClock(self, selection: int) -> str:
+    def setSpiClock(self, selection: int) -> str | None:
         """
         Set SPI clock selection:
         0=10.42 MHz, 1=12.5 MHz, 2=15.625 MHz, 3=20.83 MHz.
         """
         self._validateRange(selection, 0, 3, "selection")
         field = selection << 19
-
         self._updateRegisterField(self.REG_CONTROL, self.CTRL_SPI_CLOCK_MASK, field)
 
     @rpc_method
-    def getSpiClock(self) -> float:
+    def getSpiClock(self) -> str:
         control = self.readRegister(self.REG_CONTROL)
         selection = (control & self.CTRL_SPI_CLOCK_MASK) >> 19
         frequenciesMHz = {
@@ -298,7 +313,7 @@ class FPGA:
             2: 15.625,
             3: 20.83,
         }
-        return frequenciesMHz[selection]
+        return f"{frequenciesMHz[selection]}MHz"
 
     # ------------------------------------------------------------------
     # FIFO reset
@@ -416,9 +431,9 @@ class FPGA:
         timeHex = f"{timeValue:08x}"
         versionHex = f"{versionValue:08x}"
 
-        major = versionHex[0]
-        minorText = versionHex[1:3]
-        patchText = versionHex[3:] or "0"
+        major = int(versionHex[:2])
+        minorText = versionHex[2:4]
+        patchText = versionHex[4:] or "0"
         minor = int(minorText, 16)
         patch = int(patchText, 16)
         version = f"v{major}.{minor}.{patch}"
@@ -447,17 +462,17 @@ class FPGA:
     # ------------------------------------------------------------------
 
     @rpc_method
-    def startAcquisition(self, host: str, identity: str, port: int = 5555) -> str:
-        """Start acquisition. `identity` becomes evproducer's --id, the ZMQ
+    def startAcquisition(self, host: str, port: int = 5555, mPMTID: int = 1) -> str:
+        """Start acquisition. `mPMTID` becomes evproducer's --id, the ZMQ
         DEALER identity mpmt-data-receiver's ROUTER socket uses to tell
-        senders apart -- required (not defaulted) so every caller has to
-        pick one explicitly instead of silently colliding with whatever
-        another board happens to be sending at the same time. mpmt-mss runs
-        one board at a time, so the identity to use (e.g. which tester
-        stand this board is on) is the caller's call, not this method's.
+        senders apart. Defaults to 1 -- callers that actually run more
+        than one acquisition at a time (e.g. mpmt_test_manager, with
+        several tester stands able to acquire in parallel) must pass a
+        distinct value explicitly, or they'll silently collide on the
+        same default identity.
         """
         command = ["/opt/mpmt-readout/build/evproducer", "--disable-rc",
-                   "--host", host, "--port", str(port), "--id", identity]
+                   "--host", host, "--port", str(port), "--id", str(mPMTID)]
         try:
             self.acqprocess = subprocess.Popen(command)
             return f'Process started with PID: {self.acqprocess.pid}'
@@ -479,3 +494,23 @@ class FPGA:
             return f"No process found with PID {pid}."
         except Exception as e:
             return f"Error during stop: {e}"
+
+    # ------------------------------------------------------------------
+    # Cable length compensation
+    # ------------------------------------------------------------------
+
+    @rpc_method
+    def setCableLen(self, length: int):
+        """Set compensation for cables length"""
+        self._validateRange(length, 0, 50, "cable length")
+        ns = length * 5                     # speed of signals in cables is 5 ns per meter
+        comp = math.floor(ns / 4)           # compensation is changed in steps of 4 ns
+        self.writeRegister(6, comp)
+
+    @rpc_method
+    def getCableLen(self) -> int:
+        """Set compensation for cables length"""
+        comp = self.readRegister(6)
+        ns = comp * 4                       # compensation is changed in steps of 4 ns
+        length = math.floor(ns / 5)         # speed of signals in cables is 5 ns per meter
+        return length

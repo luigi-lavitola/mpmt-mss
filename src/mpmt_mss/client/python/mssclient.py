@@ -242,9 +242,12 @@ FPGA_METHODS: list[tuple[str, ParamSpecDef, type]] = [
     ("getTr32Counter",              [],                                                                    int),
     ("enableTr32Channel",           [],                                                                    type(None)),
     ("disableTr32Channel",          [],                                                                    type(None)),
+    ("enableTr32Pulser",            [],                                                                    type(None)),
+    ("disableTr32Pulser",           [],                                                                    type(None)),
+    ("resetTr32counters",           [],                                                                    type(None)),
     ("requestAdcCalibration",       [],                                                                    type(None)),
     ("setSpiClock",                 [("selection", int, True)],                                            type(None)),
-    ("getSpiClock",                 [],                                                                    float),
+    ("getSpiClock",                 [],                                                                    str),
     ("setFifoReset",                [("reset", bool, True)],                                               str),
     ("setDataShifterTimeout",       [("ticks", int, True)],                                                type(None)),
     ("getDataShifterTimeout",       [],                                                                    int),
@@ -255,8 +258,10 @@ FPGA_METHODS: list[tuple[str, ParamSpecDef, type]] = [
     ("getFifoStatus",               [],                                                                    dict),
     ("getFirmwareInfo",             [],                                                                    dict[str, str]),
     ("setDefaults",                 [],                                                                    type(None)),
+    ("setCableLen",                 [("length", int, True)],                                               type(None)),
+    ("getCableLen",                 [],                                                                    int),
 
-    ("startAcquisition",            [("host", str, True), ("identity", str, True), ("port", int, False)],  str),
+    ("startAcquisition",            [("host", str, True), ("port", int, False), ("mPMTID", int, False)],   str),
     ("stopAcquisition",             [],                                                                    str)
 ]
 
