@@ -885,9 +885,12 @@ class FEBManager:
             time.sleep(3)
 
             try:
+                # No "-e": stm32flash (>= 0.5) erases exactly the pages the
+                # image needs. "-e 255" erased only 255 x 128 B = 32 KB on the
+                # STM32L0, less than the LED-FEB firmware (~37 KB).
                 result = subprocess.run(
                     ["stm32flash", "-b", "115200", "-w", firmware_path,
-                     "-e", "255", "-v", serial_port],
+                     "-v", serial_port],
                     capture_output=True, text=True, timeout=120,
                 )
                 output = result.stdout + result.stderr
