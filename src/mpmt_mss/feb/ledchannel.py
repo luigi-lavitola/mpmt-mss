@@ -81,7 +81,9 @@ class LEDChannel(DeviceChannel):
 
     @DeviceChannel.track_connection
     def getLEDErrorRegisters(self) -> dict:
-        rr = self.modbus.read_input_registers(address=30002, count=5, slave=self.address).registers
+        # LED_FEB_2 input registers: 30002/30003 are the bias/IMON ADC readings,
+        # the five error counters are 30004..30008
+        rr = self.modbus.read_input_registers(address=30004, count=5, slave=self.address).registers
         return {
             "ledCurrentError": rr[0],
             "ledBiasError": rr[1],
@@ -169,8 +171,10 @@ class LEDChannel(DeviceChannel):
         
     @DeviceChannel.track_connection
     def readLEDBiasVoltage(self) -> float:
-        adc_level = self.modbus.read_holding_registers(address=40004, 
-            count=1, slave=self.address).registers[0] & 0xFFF;
+        # LED_BIAS_ADC_READ is input register 30002 (40004 is ALARM_THRESHOLD).
+        # ADC-to-volt factor not verified against the LED_FEB_2 hardware.
+        adc_level = self.modbus.read_input_registers(address=30002,
+            count=1, slave=self.address).registers[0] & 0xFFF
         level_in_volts = adc_level / 248.242
         return round(level_in_volts, 2)
 
@@ -218,8 +222,10 @@ class LEDChannel(DeviceChannel):
 
     @DeviceChannel.track_connection
     def getLEDCurrent(self):
-        adc_level = self.modbus.read_holding_registers(address=40005,
-            count=1, slave=self.address).registers[0] & 0xFFF; 
+        # IMON_ADC_READ is input register 30003 (40005 is uC_FLASH_FREQ).
+        # ADC-to-mA factor not verified against the LED_FEB_2 hardware.
+        adc_level = self.modbus.read_input_registers(address=30003,
+            count=1, slave=self.address).registers[0] & 0xFFF
         level_in_ma = adc_level / 248.242
         return round(level_in_ma, 2)
 
