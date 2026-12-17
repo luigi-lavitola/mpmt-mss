@@ -201,6 +201,7 @@ class FebmgrNamespace {
   double readLEDBiasVoltage(int channel);
   nlohmann::json getLEDTriggerSource(int channel);
   double getLEDCurrent(int channel);
+  double getLEDTemperature(int channel);
   std::vector<int> getLEDChannels(int channel);
   nlohmann::json readLEDMonRegisters(int channel);
   void powerLEDOn(int channel);

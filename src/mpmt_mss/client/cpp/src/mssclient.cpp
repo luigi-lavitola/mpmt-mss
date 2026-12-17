@@ -538,6 +538,10 @@ double FebmgrNamespace::getLEDCurrent(int channel) {
   return client_.call("febmgr.getLEDCurrent", json::array({channel}));
 }
 
+double FebmgrNamespace::getLEDTemperature(int channel) {
+  return client_.call("febmgr.getLEDTemperature", json::array({channel}));
+}
+
 std::vector<int> FebmgrNamespace::getLEDChannels(int channel) {
   return client_.call("febmgr.getLEDChannels", json::array({channel}));
 }

@@ -81,6 +81,7 @@ FEB_RPC_METHODS: list[str] = [
     "setLEDTriggerSource",
     "getLEDTriggerSource",
     "getLEDCurrent",
+    "getLEDTemperature",
     "readLEDMonRegisters",
     "setLEDModbusAddress",
 ]

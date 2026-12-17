@@ -230,6 +230,16 @@ class LEDChannel(DeviceChannel):
         return round(level_in_ma, 2)
 
     @DeviceChannel.track_connection
+    def getLEDTemperature(self) -> float:
+        # TEMPERATURE, input register 30009 (LED_FEB_2 >= 0.3.0): MCU die
+        # temperature in 0.1 degC, signed 16 bit. Older firmware returns 0.
+        raw = self.modbus.read_input_registers(address=30009,
+            count=1, slave=self.address).registers[0]
+        if raw & 0x8000:
+            raw -= 0x10000
+        return round(raw / 10.0, 1)
+
+    @DeviceChannel.track_connection
     def readLEDMonRegisters(self) -> dict:
         monData = {}
     
@@ -240,6 +250,7 @@ class LEDChannel(DeviceChannel):
         monData['trigger'] = self.getLEDTriggerStatus()
         monData['triggerSource'] = self.getLEDTriggerSource()
         monData['current'] = self.getLEDCurrent()
+        monData['temperature'] = self.getLEDTemperature()
         monData['channels'] = self.getLEDChannels()
         
         return monData

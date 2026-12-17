@@ -210,6 +210,7 @@ FEBMGR_METHODS: list[tuple[str, list[ParamSpec], type]] = [
     ("readLEDBiasVoltage",      [("channel", int, True)],                               float),
     ("getLEDTriggerSource",     [("channel", int, True)],                               dict), 
     ("getLEDCurrent",           [("channel", int, True)],                               float),
+    ("getLEDTemperature",       [("channel", int, True)],                               float),
     ("getLEDChannels",          [("channel", int, True)],                               List[int]),
     ("readLEDMonRegisters",     [("channel", int, True)],                               dict),
     ("powerLEDOn",              [("channel", int, True)],                               type(None)),
